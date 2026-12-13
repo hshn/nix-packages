@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Test double for curl: answers https://<host>/<path> from $FIXTURES/<host>/<path> instead of the
+# network, follows <path>.redirect files, and supports the options the update scripts pass.
+set -euo pipefail
+
+out="" write_out="" url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o | -w | -H | --proto | --proto-redir | --max-redirs | --retry)
+      [ "$1" = -o ] && out="$2"
+      [ "$1" = -w ] && write_out="$2"
+      shift 2
+      ;;
+    https://* | http://*) url="$1"; shift ;;
+    *) shift ;;
+  esac
+done
+
+echo "curl $url" >>"$FAKE_LOG"
+final="$url"
+if [ -f "$FIXTURES/${url#*://}.redirect" ]; then
+  final="$(cat "$FIXTURES/${url#*://}.redirect")"
+fi
+source_file="$FIXTURES/${final#*://}"
+if [ ! -f "$source_file" ]; then
+  echo "curl: (22) The requested URL returned error: 404" >&2
+  exit 22
+fi
+if [ -n "$out" ]; then cp "$source_file" "$out"; else cat "$source_file"; fi
+if [ -n "$write_out" ]; then printf '%s' "${write_out//'%{url_effective}'/$final}"; fi

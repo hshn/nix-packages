@@ -1,0 +1,15 @@
+{
+  "version": "@VERSION@",
+  "manifestSignatureEnforcement": "flag",
+  "commit": "196f1b6ab6d552e5b8ada44585a9356eef47b312",
+  "buildDate": "2026-12-11T14:23:10Z",
+  "platforms": {
+    "darwin-arm64": { "binary": "claude", "checksum": "@DARWIN_ARM64@", "size": 319535184 },
+    "darwin-x64": { "binary": "claude", "checksum": "f82a20200d901a49b42fcfba618eabcce33c6f51858f96220ab3c6634bc63fba", "size": 298533872 },
+    "linux-arm64": { "binary": "claude", "checksum": "@LINUX_ARM64@", "size": 327739136 },
+    "linux-x64": { "binary": "claude", "checksum": "@LINUX_X64@", "size": 305488744 },
+    "linux-arm64-musl": { "binary": "claude", "checksum": "316c7820a6f841eb7cffb2613ac39fe37d921d8e440a47d4b8f9c003c67ccbb5", "size": 323383592 },
+    "linux-x64-musl": { "binary": "claude", "checksum": "8c07fd11c7a81970e15fd44fc94ebd1cb5afe83ffd013ef35fceab64185a15d2", "size": 300855760 },
+    "win32-x64": { "binary": "claude.exe", "checksum": "04bb534359956e47bd24441143fa86687b55054b6fc4ed7951ae7428589a655a", "size": 309195424 }
+  }
+}
