@@ -29,18 +29,20 @@ verify_manifest_signature() {
     die "manifest.json was not signed by the key with fingerprint $SIGNING_KEY_FINGERPRINT"
 }
 
-# Prints {"<nix system>": "sha256-..."} from the verified manifest.
-published_hashes() {
-  local entry system key binary checksum hashes='{}'
+# Sets HASHES to {"<nix system>": "sha256-..."} from the verified manifest. Results go through a
+# global because errexit does not apply inside $(...), where a failed check would be ignored.
+collect_published_hashes() {
+  local entry system key binary checksum sri
+  HASHES='{}'
   for entry in "${PLATFORMS[@]}"; do
     system="${entry%%:*}"
     key="${entry#*:}"
     binary="$(jq -r --arg k "$key" '.platforms[$k].binary // empty' "$work/manifest.json")"
     checksum="$(jq -r --arg k "$key" '.platforms[$k].checksum // empty' "$work/manifest.json")"
     [ "$binary" = claude ] || die "manifest.json has no claude binary for $key"
-    hashes="$(jq -c --arg s "$system" --arg h "$(hex_to_sri "$checksum")" '. + {($s): $h}' <<<"$hashes")"
+    sri="$(hex_to_sri "$checksum")"
+    HASHES="$(jq -c --arg s "$system" --arg h "$sri" '. + {($s): $h}' <<<"$HASHES")"
   done
-  printf '%s\n' "$hashes"
 }
 
 current="$(current_version "$NAME")"
@@ -61,15 +63,15 @@ fetch "$RELEASES/$latest/manifest.json.sig" "$work/manifest.json.sig"
 verify_manifest_signature
 [ "$(jq -r '.version' "$work/manifest.json")" = "$latest" ] ||
   die "signed manifest.json is for another version than $latest"
-hashes="$(published_hashes)"
+collect_published_hashes
 
 if [ "$comparison" = eq ]; then
-  require_unchanged_hashes "$NAME" "$current" "$hashes"
+  require_unchanged_hashes "$NAME" "$current" "$HASHES"
   emit status current
   exit 0
 fi
 
-write_sources "$NAME" "$latest" "$hashes"
+write_sources "$NAME" "$latest" "$HASHES"
 emit status updated
 emit old_version "$current"
 emit new_version "$latest"

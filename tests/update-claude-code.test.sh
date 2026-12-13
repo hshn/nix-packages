@@ -220,3 +220,14 @@ test_redirect_away_from_the_release_server_fails() {
   assert_nothing_changed
   assert_stderr_contains "downloads.example.com"
 }
+
+test_malformed_checksum_fails() {
+  use_test_signing_key
+  current_is 2.1.346 "$SRI_A" "$SRI_A" "$SRI_A"
+  publish 2.1.347 "$HEX_B" "not-a-sha256-digest" "$HEX_D"
+
+  run_update claude-code
+
+  assert_failed
+  assert_nothing_changed
+}
