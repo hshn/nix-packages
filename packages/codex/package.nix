@@ -78,14 +78,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   passthru = {
     inherit sources;
     # Checked by scripts/check-package.sh on macOS: OpenAI OpCo, LLC's Developer ID.
-    darwinCodeSignature = {
-      teamIdentifier = "2DC432GLL2";
-      executables = map (name: "libexec/codex/bin/${name}") [
-        "codex"
-        "codex-code-mode-host"
-        "codex-exec-server"
-      ];
-    };
+    darwinCodeSignature.teamIdentifier = "2DC432GLL2";
   };
 
   meta = {

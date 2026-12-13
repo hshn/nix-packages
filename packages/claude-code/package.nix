@@ -62,10 +62,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   passthru = {
     inherit sources;
     # Checked by scripts/check-package.sh on macOS: Anthropic PBC's Developer ID.
-    darwinCodeSignature = {
-      teamIdentifier = "Q6L2SF6YDW";
-      executables = [ "bin/.claude-wrapped" ];
-    };
+    darwinCodeSignature.teamIdentifier = "Q6L2SF6YDW";
   };
 
   meta = {
