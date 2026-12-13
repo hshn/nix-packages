@@ -1,0 +1,17 @@
+{
+  "html_url": "https://github.com/openai/codex/releases/tag/@TAG@",
+  "tag_name": "@TAG@",
+  "name": "@VERSION@",
+  "draft": false,
+  "prerelease": @PRERELEASE@,
+  "immutable": false,
+  "assets": [
+    { "name": "codex-package-aarch64-apple-darwin.tar.gz", "digest": "sha256:@DIGEST_AARCH64_DARWIN@", "browser_download_url": "https://github.com/openai/codex/releases/download/@TAG@/codex-package-aarch64-apple-darwin.tar.gz" },
+    { "name": "codex-package-aarch64-unknown-linux-musl.tar.gz", "digest": "sha256:@DIGEST_AARCH64_LINUX@", "browser_download_url": "https://github.com/openai/codex/releases/download/@TAG@/codex-package-aarch64-unknown-linux-musl.tar.gz" },
+    { "name": "codex-package-aarch64-unknown-linux-musl.tar.gz.sigstore", "digest": "sha256:2ac159cc94eb3dd3143bb640852db75527fd626e1fc541773af3375b3f00bc54", "browser_download_url": "https://github.com/openai/codex/releases/download/@TAG@/codex-package-aarch64-unknown-linux-musl.tar.gz.sigstore" },
+    { "name": "codex-package-x86_64-apple-darwin.tar.gz", "digest": "sha256:2e2ab7331ff23b58c2cb3a16d9e8b63ffdafe67f206b81b8f82702b06551f18b", "browser_download_url": "https://github.com/openai/codex/releases/download/@TAG@/codex-package-x86_64-apple-darwin.tar.gz" },
+    { "name": "codex-package-x86_64-unknown-linux-musl.tar.gz", "digest": "sha256:@DIGEST_X86_64_LINUX@", "browser_download_url": "https://github.com/openai/codex/releases/download/@TAG@/codex-package-x86_64-unknown-linux-musl.tar.gz" },
+    { "name": "codex-package-x86_64-unknown-linux-musl.tar.gz.sigstore", "digest": "sha256:7505754cb5eaf1327447f191a86023e8686542a8588871cbd284c1945ebca41a", "browser_download_url": "https://github.com/openai/codex/releases/download/@TAG@/codex-package-x86_64-unknown-linux-musl.tar.gz.sigstore" },
+    { "name": "codex-package_SHA256SUMS", "digest": "sha256:816d82f72deb3846c255d5bab6aea28385725ef5110347f90c09b1484fd9f45b", "browser_download_url": "https://github.com/openai/codex/releases/download/@TAG@/codex-package_SHA256SUMS" }
+  ]
+}

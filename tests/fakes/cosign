@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Test double for cosign verify-blob: records its arguments and rejects bundles whose content is
+# "invalid". Real Sigstore verification needs the public Sigstore infrastructure, so it is exercised
+# by the update workflow, not here.
+set -euo pipefail
+
+echo "cosign $*" >>"$FAKE_LOG"
+bundle=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --bundle) bundle="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+if [ "$(cat "$bundle")" = invalid ]; then
+  echo "Error: signature verification failed" >&2
+  exit 1
+fi
+echo "Verified OK" >&2
