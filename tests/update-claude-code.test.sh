@@ -116,6 +116,7 @@ test_tampered_manifest_fails() {
 
   assert_failed
   assert_nothing_changed
+  assert_stderr_contains "signature is not valid"
 }
 
 test_key_file_not_matching_the_pinned_fingerprint_fails() {
@@ -128,6 +129,7 @@ test_key_file_not_matching_the_pinned_fingerprint_fails() {
 
   assert_failed
   assert_nothing_changed
+  assert_stderr_contains "was not signed by the key with fingerprint"
 }
 
 test_missing_signature_fails() {
@@ -140,6 +142,7 @@ test_missing_signature_fails() {
 
   assert_failed
   assert_nothing_changed
+  assert_stderr_contains "manifest.json.sig"
 }
 
 test_missing_platform_fails() {
@@ -173,6 +176,7 @@ test_manifest_for_another_version_fails() {
 
   assert_failed
   assert_nothing_changed
+  assert_stderr_contains "for another version"
 }
 
 test_error_page_instead_of_a_version_fails() {
@@ -184,6 +188,7 @@ test_error_page_instead_of_a_version_fails() {
 
   assert_failed
   assert_nothing_changed
+  assert_stderr_contains "not a release version"
 }
 
 test_prerelease_version_is_not_taken() {
@@ -195,6 +200,7 @@ test_prerelease_version_is_not_taken() {
 
   assert_failed
   assert_nothing_changed
+  assert_stderr_contains "not a release version"
 }
 
 test_unreachable_release_server_fails() {
@@ -205,6 +211,7 @@ test_unreachable_release_server_fails() {
 
   assert_failed
   assert_nothing_changed
+  assert_stderr_contains "download failed"
 }
 
 test_redirect_away_from_the_release_server_fails() {
@@ -230,4 +237,5 @@ test_malformed_checksum_fails() {
 
   assert_failed
   assert_nothing_changed
+  assert_stderr_contains "not a SHA-256 digest"
 }

@@ -13,7 +13,8 @@ for file in "$TESTS_DIR"/$pattern.test.sh; do
   tests=$(bash -c 'source "$1"; declare -F' _ "$file" | awk '$3 ~ /^test_/ { print $3 }')
   for name in $tests; do
     log="$(mktemp)"
-    if (
+    # Not inside `if`: bash ignores errexit in a subshell that is part of a condition.
+    (
       set -euo pipefail
       source "$TESTS_DIR/lib.sh"
       # shellcheck disable=SC1090 # every tests/*.test.sh in turn
@@ -21,7 +22,9 @@ for file in "$TESTS_DIR"/$pattern.test.sh; do
       setup_sandbox
       trap teardown_sandbox EXIT
       "$name"
-    ) >"$log" 2>&1; then
+    ) >"$log" 2>&1
+    status=$?
+    if [ "$status" -eq 0 ]; then
       passed=$((passed + 1))
       echo "ok   $(basename "$file" .test.sh)::$name"
     else

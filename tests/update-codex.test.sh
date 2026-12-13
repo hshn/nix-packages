@@ -81,6 +81,7 @@ test_invalid_sigstore_signature_fails() {
 
   assert_failed
   assert_nothing_changed
+  assert_stderr_contains "Sigstore verification failed"
 }
 
 test_current_release_changes_nothing() {
@@ -126,6 +127,7 @@ test_release_marked_prerelease_is_not_taken() {
 
   assert_failed
   assert_nothing_changed
+  assert_stderr_contains "not a published stable release"
 }
 
 test_alpha_tag_is_not_taken() {
@@ -136,6 +138,7 @@ test_alpha_tag_is_not_taken() {
 
   assert_failed
   assert_nothing_changed
+  assert_stderr_contains "not a stable release tag"
 }
 
 test_missing_package_asset_fails() {
@@ -186,6 +189,7 @@ test_error_page_instead_of_release_metadata_fails() {
 
   assert_failed
   assert_nothing_changed
+  assert_stderr_contains "not a published stable release"
 }
 
 test_redirect_away_from_github_fails() {
