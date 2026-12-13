@@ -4,7 +4,7 @@ open_pull_request() {
   jq '.version = "0.178.0"' "$REPO/packages/codex/sources.json" >"$SANDBOX/proposed.json"
   UPDATE_STATUS=0
   UPDATE_STDERR="$SANDBOX/stderr"
-  GITHUB_REPOSITORY=owner/repo BASE_SHA=0123456789abcdef0123456789abcdef01234567 \
+  GITHUB_REPOSITORY=owner/repo GITHUB_SHA=0123456789abcdef0123456789abcdef01234567 \
     PACKAGE=codex PROPOSED="$SANDBOX/proposed.json" OLD_VERSION=0.177.4 NEW_VERSION=0.178.0 \
     RELEASE_URL=https://github.com/openai/codex/releases/tag/rust-v0.178.0 \
     VERIFICATION="asset digests match" RUN_URL=https://github.com/owner/repo/actions/runs/1 \
@@ -18,7 +18,7 @@ calls() {
 
 test_existing_pull_request_for_the_version_is_not_duplicated() {
   mkdir -p "$FIXTURES/gh"
-  echo '[{"number": 7, "state": "OPEN"}]' >"$FIXTURES/gh/pr-list.json"
+  echo '[{"number": 7, "state": "OPEN", "isCrossRepository": false}]' >"$FIXTURES/gh/pr-list.json"
 
   open_pull_request
 
@@ -29,7 +29,7 @@ test_existing_pull_request_for_the_version_is_not_duplicated() {
 
 test_closed_pull_request_for_the_version_is_not_reopened() {
   mkdir -p "$FIXTURES/gh"
-  echo '[{"number": 7, "state": "CLOSED"}]' >"$FIXTURES/gh/pr-list.json"
+  echo '[{"number": 7, "state": "CLOSED", "isCrossRepository": false}]' >"$FIXTURES/gh/pr-list.json"
 
   open_pull_request
 
@@ -62,4 +62,21 @@ test_checks_are_dispatched_on_the_update_branch() {
 
   calls "workflow run check.yml" | grep -qF -- "--ref update/codex-0.178.0" ||
     fail "check workflow was not dispatched on the update branch"
+}
+
+test_pull_request_from_a_fork_does_not_block_the_update() {
+  mkdir -p "$FIXTURES/gh"
+  echo '[{"number": 7, "state": "CLOSED", "isCrossRepository": true}]' >"$FIXTURES/gh/pr-list.json"
+
+  open_pull_request
+
+  assert_succeeded
+  calls "pr create" | grep -qF -- "--head update/codex-0.178.0" || fail "a fork's pull request blocked the update"
+}
+
+test_branch_starts_from_the_current_main_whatever_ref_ran_the_workflow() {
+  open_pull_request
+
+  calls "api --method POST repos/owner/repo/git/refs" | grep -qF "sha=1111111111111111111111111111111111111111" ||
+    fail "update branch was not created from main"
 }
