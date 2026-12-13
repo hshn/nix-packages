@@ -1,5 +1,6 @@
 {
   lib,
+  stdenv,
   stdenvNoCC,
   fetchurl,
   autoPatchelfHook,
@@ -39,8 +40,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   # The macOS binaries carry OpenAI's code signature; any rewrite would invalidate it.
   dontStrip = true;
 
-  # Everything but the voice host is statically linked; the voice host on Linux expects glibc at /lib64.
+  # On Linux the voice host (and, on aarch64, the bundled rg) is linked against glibc at /lib64 and
+  # libgcc_s; point them at the Nix store. The remaining executables are static.
   nativeBuildInputs = lib.optionals stdenvNoCC.hostPlatform.isElf [ autoPatchelfHook ];
+  buildInputs = lib.optionals stdenvNoCC.hostPlatform.isElf [ (lib.getLib stdenv.cc.cc) ];
 
   installPhase = ''
     runHook preInstall
