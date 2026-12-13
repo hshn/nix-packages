@@ -3,7 +3,7 @@
 # executes downloaded binaries: it only writes the already verified sources.json through the GitHub
 # API, which commits that single file and nothing else.
 #
-# Environment: GITHUB_REPOSITORY, BASE_SHA, PACKAGE, PROPOSED (path to the new sources.json),
+# Environment: GITHUB_REPOSITORY, PACKAGE, PROPOSED (path to the new sources.json),
 # OLD_VERSION, NEW_VERSION, RELEASE_URL, VERIFICATION, RUN_URL; GH_TOKEN for the GitHub CLI.
 set -euo pipefail
 
@@ -20,11 +20,15 @@ if [ -n "$existing" ]; then
   exit 0
 fi
 
-# A branch left by an earlier run that failed before opening its pull request is reset to the base.
+# The branch starts from main's head, not from the commit the workflow ran on: a run dispatched from
+# another branch must not carry that branch's commits into the pull request.
+main="$(gh api "$repo/git/ref/heads/main")"
+base="$(jq -er '.object.sha' <<<"$main")"
+# A branch left by an earlier run that failed before opening its pull request is reset to main.
 if gh api "$repo/git/ref/heads/$branch" >/dev/null 2>&1; then
-  gh api --method PATCH "$repo/git/refs/heads/$branch" -f sha="$BASE_SHA" -F force=true >/dev/null
+  gh api --method PATCH "$repo/git/refs/heads/$branch" -f sha="$base" -F force=true >/dev/null
 else
-  gh api --method POST "$repo/git/refs" -f ref="refs/heads/$branch" -f sha="$BASE_SHA" >/dev/null
+  gh api --method POST "$repo/git/refs" -f ref="refs/heads/$branch" -f sha="$base" >/dev/null
 fi
 blob="$(gh api "$repo/contents/$path?ref=$branch" | jq -r '.sha')"
 gh api --method PUT "$repo/contents/$path" \

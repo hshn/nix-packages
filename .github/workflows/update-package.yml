@@ -109,7 +109,6 @@ jobs:
           path: ${{ runner.temp }}/proposed
       - env:
           GH_TOKEN: ${{ github.token }}
-          BASE_SHA: ${{ github.sha }}
           PACKAGE: ${{ inputs.package }}
           OLD_VERSION: ${{ needs.detect.outputs.old_version }}
           NEW_VERSION: ${{ needs.detect.outputs.new_version }}
