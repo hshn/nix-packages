@@ -1,0 +1,21 @@
+name: Install Nix
+description: >-
+  Install Nix with the official installer from releases.nixos.org, pinned by its SHA-256.
+  The installer in turn checks the Nix tarball against the hash it embeds.
+runs:
+  using: composite
+  steps:
+    - name: Install Nix
+      shell: bash
+      env:
+        NIX_VERSION: 2.36.0
+        INSTALLER_SHA256: 8388dfd4d3c3a0c2dc79f764d453eafcc244255f47c93c1958f4775af22f0353
+      run: |
+        set -euo pipefail
+        installer="$RUNNER_TEMP/nix-install"
+        curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$installer" \
+          "https://releases.nixos.org/nix/nix-${NIX_VERSION}/install"
+        echo "${INSTALLER_SHA256}  ${installer}" | shasum -a 256 -c -
+        printf 'experimental-features = nix-command flakes\n' >"$RUNNER_TEMP/nix.conf"
+        sh "$installer" --daemon --yes --nix-extra-conf-file "$RUNNER_TEMP/nix.conf"
+        echo /nix/var/nix/profiles/default/bin >>"$GITHUB_PATH"

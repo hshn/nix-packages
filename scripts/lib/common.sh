@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared helpers for scripts/update-*.sh. Source after setting ALLOWED_HOSTS.
 #
 # An update script exits 0 when the package is updated or already current, and non-zero when

@@ -1,0 +1,45 @@
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Update pull requests are opened with GITHUB_TOKEN, which does not trigger pull_request
+  # workflows; the update workflow dispatches this workflow on the pull request's branch instead.
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  update-scripts:
+    name: update scripts
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tests/run.sh
+
+  packages:
+    name: packages (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-nix
+      - run: nix flake check --all-systems
+      - name: Build and run every package for this system
+        run: |
+          system="$(nix eval --impure --raw --expr builtins.currentSystem)"
+          for name in $(nix eval --json ".#packages.$system" --apply builtins.attrNames | jq -r '.[]'); do
+            scripts/check-package.sh "$name"
+          done

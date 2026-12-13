@@ -16,6 +16,7 @@ for file in "$TESTS_DIR"/$pattern.test.sh; do
     if (
       set -euo pipefail
       source "$TESTS_DIR/lib.sh"
+      # shellcheck disable=SC1090 # every tests/*.test.sh in turn
       source "$file"
       setup_sandbox
       trap teardown_sandbox EXIT

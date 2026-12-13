@@ -6,7 +6,9 @@
 # https://code.claude.com/docs/en/setup#binary-integrity-and-code-signing). The pinned hashes are the
 # manifest's checksums, so every binary Nix downloads is covered by that signature.
 
+# shellcheck disable=SC2034 # read by fetch in lib/common.sh
 ALLOWED_HOSTS=(downloads.claude.ai)
+# shellcheck source=lib/common.sh
 source "$(dirname "$0")/lib/common.sh"
 
 NAME=claude-code

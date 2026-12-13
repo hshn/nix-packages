@@ -59,7 +59,14 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     runHook postInstallCheck
   '';
 
-  passthru.sources = sources;
+  passthru = {
+    inherit sources;
+    # Checked by scripts/check-package.sh on macOS: Anthropic PBC's Developer ID.
+    darwinCodeSignature = {
+      teamIdentifier = "Q6L2SF6YDW";
+      executables = [ "bin/.claude-wrapped" ];
+    };
+  };
 
   meta = {
     description = "Anthropic's agentic coding tool, from the official native release";

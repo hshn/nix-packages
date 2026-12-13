@@ -75,7 +75,18 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     runHook postInstallCheck
   '';
 
-  passthru.sources = sources;
+  passthru = {
+    inherit sources;
+    # Checked by scripts/check-package.sh on macOS: OpenAI OpCo, LLC's Developer ID.
+    darwinCodeSignature = {
+      teamIdentifier = "2DC432GLL2";
+      executables = map (name: "libexec/codex/bin/${name}") [
+        "codex"
+        "codex-code-mode-host"
+        "codex-exec-server"
+      ];
+    };
+  };
 
   meta = {
     description = "OpenAI's coding agent for the terminal, from the official release packages";

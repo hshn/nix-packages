@@ -7,7 +7,9 @@
 # that tag. The macOS packages have no Sigstore signature; CI checks their Apple code signature
 # (OpenAI's Developer ID) after building.
 
+# shellcheck disable=SC2034 # read by fetch in lib/common.sh
 ALLOWED_HOSTS=(api.github.com github.com release-assets.githubusercontent.com objects.githubusercontent.com)
+# shellcheck source=lib/common.sh
 source "$(dirname "$0")/lib/common.sh"
 
 NAME=codex

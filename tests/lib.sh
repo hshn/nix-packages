@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared helpers for tests/*.test.sh. Sourced by tests/run.sh inside a per-test subshell.
 
 REPO_ROOT="$(cd "$TESTS_DIR/.." && pwd)"
