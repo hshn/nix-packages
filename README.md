@@ -81,7 +81,7 @@ Neither tool updates itself from these packages:
 - Claude Code runs with `DISABLE_UPDATES=1`, Anthropic's setting for builds distributed through
   other channels. It blocks background updates, `claude update` and `claude install`. Because
   Claude Code otherwise stops auto-updating plugins when its own updates are off,
-  `FORCE_AUTOUPDATE_PLUGINS=1` is set as a default; export `FORCE_AUTOUPDATE_PLUGINS=0` to opt out.
+  `FORCE_AUTOUPDATE_PLUGINS=1` is set unless you set that variable yourself.
 - Codex recognizes only its own installers and package managers as update channels. Started from
   the Nix store it has none, so `codex update` refuses and no update is ever installed.
 
@@ -95,9 +95,9 @@ stops Codex from asking GitHub for the latest release.
 - **Your machine:** reinstall from the commit before the update (see
   [Pinning a version](#pinning-a-version)); for a plain Nix profile, `nix profile rollback` also
   works.
-- **This repository:** revert the update commit on `main`. The automation never moves a package
-  to an older version, so after a revert the next run will propose the newer release again;
-  close that pull request to keep the older version (see below).
+- **This repository:** revert the update commit on `main`. The reverted version is not proposed
+  again, because a pull request for it already exists (merged); the next proposal is the next
+  upstream release.
 
 ## How the automation works
 
@@ -108,8 +108,8 @@ calls `.github/workflows/update-package.yml`, independently of the other package
 1. **detect** (read-only): runs `scripts/update-<name>.sh`, which fetches the release metadata
    from the official host, selects the newest stable release, verifies it (below) and rewrites
    `packages/<name>/sources.json`. Nothing is proposed if the version is unchanged, if upstream
-   points at an older version, or if a pull request for this version was ever opened — closing
-   one rejects that version for good.
+   points at an older version, or if a pull request from this repository for this version was
+   ever opened — closing one rejects that version for good.
 2. **verify** (read-only, no secrets, one job per platform): builds the package with the new
    `sources.json`, which downloads every file and checks it against the pinned hash, runs the
    program and compares the version it reports; on macOS it also checks the vendor's code
@@ -150,7 +150,7 @@ third-party flake, binary cache or public key is involved.
 | Package       | Hash pinned in `sources.json`                         | Authenticity checked by                                                                                                                                                       |
 | ------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `claude-code` | The checksum from the release's `manifest.json`       | Detached GPG signature on `manifest.json`, verified against Anthropic's release key (`packages/claude-code/signing-key.asc`, fingerprint `31DD DE24 DDFA B679 F42D 7BD2 BAA9 29FF 1A7E CACE`, as published in Claude Code's setup documentation). On macOS also Anthropic's Developer ID code signature (team `Q6L2SF6YDW`). |
-| `codex`       | The GitHub asset digest, which must equal the release's `codex-package_SHA256SUMS` | Linux: Sigstore signature binding the package to `openai/codex`'s `rust-release.yml` workflow for that tag. macOS: OpenAI's Developer ID code signature (team `2DC432GLL2`). |
+| `codex`       | The GitHub asset digest, which must equal the release's `codex-package_SHA256SUMS` | Linux: Sigstore signature binding the package to `openai/codex`'s `rust-release.yml` workflow for that tag. macOS: OpenAI's Developer ID code signature (team `2DC432GLL2`) on every Mach-O file in the package. |
 
 Further rules the scripts enforce:
 
@@ -189,7 +189,8 @@ checkouts keep no credentials, and the job that can write never runs downloaded 
   them, updates fail until a reviewed change pins the new values.
 - **Claude Code on Linux**: voice dictation needs ALSA (`alsa-lib`) and the sandbox needs
   `bubblewrap` and `socat` on `PATH`; the package does not add them, so the system has to provide
-  them.
+  them. The bundled ripgrep has not been tried on NixOS; if search fails there, set
+  `USE_BUILTIN_RIPGREP=0` and put `ripgrep` on `PATH`.
 - Reviewing an update pull request means checking that only the version and hashes changed and
   that the CI checks pass; the hashes themselves cannot be judged by eye.
 
@@ -210,7 +211,8 @@ checkouts keep no credentials, and the job that can write never runs downloaded 
    (`{"version": ..., "hashes": {"<system>": "sha256-..."}}`). The flake picks up every directory
    under `packages/` and publishes it for the systems in its `meta.platforms`. Set
    `meta.mainProgram` (used for `apps`) and, for macOS binaries with a vendor code signature,
-   `passthru.darwinCodeSignature` (checked by `scripts/check-package.sh`).
+   `passthru.darwinCodeSignature.teamIdentifier` (every Mach-O file in the package must be signed
+   by that team; checked by `scripts/check-package.sh`).
 2. Use an install check that runs the program and compares its version with `sources.json`.
 3. To have it updated automatically, add `scripts/update-<name>.sh` that sources
    `scripts/lib/common.sh`, verifies the release and writes `sources.json` with `write_sources`,
