@@ -1,0 +1,55 @@
+name: update
+
+on:
+  schedule:
+    - cron: "0 19 * * *" # 04:00 JST
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Package to update (a directory name under packages/), or "all"
+        type: string
+        default: all
+
+permissions: {}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      packages: ${{ steps.list.outputs.packages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A package takes part in automatic updates by having scripts/update-<name>.sh.
+      - id: list
+        env:
+          REQUESTED: ${{ inputs.package || 'all' }}
+        run: |
+          all="$(find scripts -maxdepth 1 -name 'update-*.sh' | sed 's|^scripts/update-||; s|\.sh$||' | sort | jq -Rsc 'split("\n") | map(select(. != ""))')"
+          if [ "$REQUESTED" = all ]; then
+            packages="$all"
+          else
+            packages="$(jq -c --arg p "$REQUESTED" 'map(select(. == $p))' <<<"$all")"
+            [ "$packages" != "[]" ] || { echo "::error::no update script for package '$REQUESTED'"; exit 1; }
+          fi
+          echo "packages=$packages" >>"$GITHUB_OUTPUT"
+
+  update:
+    needs: plan
+    if: needs.plan.outputs.packages != '[]'
+    strategy:
+      # One package failing to update must not hold back the others.
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.plan.outputs.packages) }}
+    uses: ./.github/workflows/update-package.yml
+    with:
+      package: ${{ matrix.package }}
+    # Upper bound for the called workflow; each of its jobs asks for less.
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write

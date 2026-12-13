@@ -1,0 +1,119 @@
+name: update package
+
+# One package's update, called by update.yml once per package. The jobs are split by what they may
+# touch: detect and verify read only and run downloaded code; pull-request writes and runs none.
+on:
+  workflow_call:
+    inputs:
+      package:
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  detect:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      proposed: ${{ steps.dedupe.outputs.proposed }}
+      old_version: ${{ steps.update.outputs.old_version }}
+      new_version: ${{ steps.update.outputs.new_version }}
+      release_url: ${{ steps.update.outputs.release_url }}
+      verification: ${{ steps.update.outputs.verification }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-nix
+      - id: update
+        env:
+          PACKAGE: ${{ inputs.package }}
+          GITHUB_TOKEN: ${{ github.token }}
+        # cosign comes from the nixpkgs revision pinned in flake.lock.
+        run: nix shell --inputs-from . nixpkgs#cosign --command "scripts/update-$PACKAGE.sh"
+      - id: dedupe
+        if: steps.update.outputs.status == 'updated'
+        env:
+          PACKAGE: ${{ inputs.package }}
+          NEW_VERSION: ${{ steps.update.outputs.new_version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          changed="$(git status --porcelain | awk '{ print $2 }')"
+          if [ "$changed" != "packages/$PACKAGE/sources.json" ]; then
+            echo "::error::the update changed files other than packages/$PACKAGE/sources.json: $changed"
+            exit 1
+          fi
+          existing="$(scripts/ci/find-pull-request.sh "update/$PACKAGE-$NEW_VERSION")"
+          if [ -n "$existing" ]; then
+            echo "::notice::$PACKAGE $NEW_VERSION already has pull request $existing"
+            echo "proposed=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "proposed=true" >>"$GITHUB_OUTPUT"
+          fi
+      - if: steps.dedupe.outputs.proposed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sources-${{ inputs.package }}
+          path: packages/${{ inputs.package }}/sources.json
+          retention-days: 7
+
+  verify:
+    needs: detect
+    if: needs.detect.outputs.proposed == 'true'
+    name: verify (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.runner }}
+    # No write access and no secrets: this job runs the downloaded binaries.
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sources-${{ inputs.package }}
+          path: ${{ runner.temp }}/proposed
+      - env:
+          PACKAGE: ${{ inputs.package }}
+          NEW_VERSION: ${{ needs.detect.outputs.new_version }}
+        run: |
+          scripts/ci/validate-sources.sh "$PACKAGE" "$RUNNER_TEMP/proposed/sources.json" "$NEW_VERSION"
+          cp "$RUNNER_TEMP/proposed/sources.json" "packages/$PACKAGE/sources.json"
+      - uses: ./.github/actions/install-nix
+      - env:
+          PACKAGE: ${{ inputs.package }}
+        run: scripts/check-package.sh "$PACKAGE"
+
+  pull-request:
+    needs: [detect, verify]
+    runs-on: ubuntu-24.04
+    # Writes the branch and the pull request; runs no downloaded code.
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sources-${{ inputs.package }}
+          path: ${{ runner.temp }}/proposed
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.sha }}
+          PACKAGE: ${{ inputs.package }}
+          OLD_VERSION: ${{ needs.detect.outputs.old_version }}
+          NEW_VERSION: ${{ needs.detect.outputs.new_version }}
+          RELEASE_URL: ${{ needs.detect.outputs.release_url }}
+          VERIFICATION: ${{ needs.detect.outputs.verification }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: PROPOSED="$RUNNER_TEMP/proposed/sources.json" scripts/ci/open-pull-request.sh

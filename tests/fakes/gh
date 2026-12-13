@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Test double for the GitHub CLI: records every call and answers the few the CI scripts make.
+#   pr list           -> $FIXTURES/gh/pr-list.json, or []
+#   api .../git/ref/  -> succeeds only if $FIXTURES/gh/branch-exists exists
+#   api .../contents/ -> {"sha": "base-blob-sha"} for a GET
+#   pr create         -> keeps the --body-file as $FIXTURES/gh/pr-body.md
+set -euo pipefail
+
+echo "gh $*" >>"$FAKE_LOG"
+args=" $* "
+case "$args" in
+  *" pr list "*) cat "$FIXTURES/gh/pr-list.json" 2>/dev/null || echo "[]" ;;
+  *" pr create "*)
+    while [ $# -gt 0 ]; do
+      if [ "$1" = --body-file ]; then mkdir -p "$FIXTURES/gh" && cp "$2" "$FIXTURES/gh/pr-body.md"; fi
+      shift
+    done
+    echo "https://github.com/owner/repo/pull/42"
+    ;;
+  *" api "*"/git/ref/heads/"*) [ -f "$FIXTURES/gh/branch-exists" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; } ;;
+  *" api "*"/contents/"*)
+    case "$args" in *" --method PUT "*) echo '{}' ;; *) echo '{"sha": "base-blob-sha"}' ;; esac ;;
+  *) ;;
+esac
