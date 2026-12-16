@@ -110,14 +110,17 @@ calls `.github/workflows/update-package.yml`, independently of the other package
    `packages/<name>/sources.json`. Nothing is proposed if the version is unchanged, if upstream
    points at an older version, or if a pull request from this repository for this version was
    ever opened — closing one rejects that version for good.
-2. **verify** (read-only, no secrets, one job per platform): builds the package with the new
-   `sources.json`, which downloads every file and checks it against the pinned hash, runs the
-   program and compares the version it reports; on macOS it also checks the vendor's code
-   signature.
-3. **pull-request** (write access, runs no downloaded code): validates the proposed
+2. **pull-request** (write access, runs no downloaded code): validates the proposed
    `sources.json`, commits that single file to `update/<name>-<version>` through the GitHub API
    and opens the pull request. It does so as a GitHub App, because GitHub holds the workflows of
    pull requests opened with `GITHUB_TOKEN` until someone approves them.
+
+The `check` workflow then runs on the pull request, read-only and without secrets, once per
+platform: it builds the package with the new `sources.json`, which downloads every file and checks
+it against the pinned hash, runs the program and compares the version it reports; on macOS it also
+checks the vendor's code signature. A release that fails stays visible as a pull request with
+failing checks, which cannot be merged while those checks are required (see
+[Repository settings](#repository-settings)).
 
 An update pull request changes only `packages/<name>/sources.json`: the version and one hash per
 system. Nothing merges automatically.
@@ -179,9 +182,8 @@ checkouts keep no credentials, and the job that can write never runs downloaded 
 - **A compromised vendor release** that is correctly signed passes every check here; this
   repository narrows who you trust to the vendor, it cannot vouch for the vendor.
 - **Codex on macOS**: the digest and `codex-package_SHA256SUMS` come from the same GitHub
-  release, so before the build job checks the Apple code signature, the hash proposed for macOS
-  rests on the integrity of the GitHub release alone. The pull request is opened only after that
-  signature check passes.
+  release, so until the `check` workflow has checked the Apple code signature, the hash proposed
+  for macOS rests on the integrity of the GitHub release alone. Do not merge before it passes.
 - **Claude Code on Linux** has no per-binary signature; it rests on the signed manifest.
 - **The Sigstore check** relies on Sigstore's public infrastructure (Fulcio, Rekor and its TUF
   root, fetched by `cosign` at run time).
@@ -202,9 +204,10 @@ checkouts keep no credentials, and the job that can write never runs downloaded 
   and a private key as the Actions secret `UPDATE_APP_PRIVATE_KEY`.
 - **Actions → General → Workflow permissions**: leave the default token permission read-only and
   "Allow GitHub Actions to create and approve pull requests" off; each job asks for what it needs.
-- **Branch protection for `main`** (recommended): require the `check` workflow's jobs
+- **Branch protection for `main`**: require the `check` workflow's jobs
   (`update scripts`, `packages (ubuntu-24.04)`, `packages (ubuntu-24.04-arm)`,
-  `packages (macos-15)`) to pass before merging.
+  `packages (macos-15)`) to pass before merging. These are the only place where an update is built,
+  run and, on macOS, checked for the vendor's code signature.
 - Dependabot keeps the pinned actions current (`.github/dependabot.yml`), separately from package
   updates.
 

@@ -1,7 +1,8 @@
 name: update package
 
 # One package's update, called by update.yml once per package. The jobs are split by what they may
-# touch: detect and verify read only and run downloaded code; pull-request writes and runs none.
+# touch: detect reads only; pull-request writes and never runs the proposed binaries. Building and
+# running them is left to the check workflow, which runs on the pull request and gates its merge.
 on:
   workflow_call:
     inputs:
@@ -64,39 +65,9 @@ jobs:
           path: packages/${{ inputs.package }}/sources.json
           retention-days: 7
 
-  verify:
+  pull-request:
     needs: detect
     if: needs.detect.outputs.proposed == 'true'
-    name: verify (${{ matrix.runner }})
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
-    runs-on: ${{ matrix.runner }}
-    # No write access and no secrets: this job runs the downloaded binaries.
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: sources-${{ inputs.package }}
-          path: ${{ runner.temp }}/proposed
-      - env:
-          PACKAGE: ${{ inputs.package }}
-          NEW_VERSION: ${{ needs.detect.outputs.new_version }}
-        run: |
-          scripts/ci/validate-sources.sh "$PACKAGE" "$RUNNER_TEMP/proposed/sources.json" "$NEW_VERSION"
-          cp "$RUNNER_TEMP/proposed/sources.json" "packages/$PACKAGE/sources.json"
-      - uses: ./.github/actions/install-nix
-      - env:
-          PACKAGE: ${{ inputs.package }}
-        run: scripts/check-package.sh "$PACKAGE"
-
-  pull-request:
-    needs: [detect, verify]
     runs-on: ubuntu-24.04
     # Writes the branch and the pull request with the app's token; runs no downloaded code.
     permissions:

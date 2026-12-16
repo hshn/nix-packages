@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Opens the pull request for one package update. Runs in the job that holds write access, so it never
-# executes downloaded binaries: it only writes the already verified sources.json through the GitHub
+# executes downloaded binaries: it only writes the validated sources.json through the GitHub
 # API, which commits that single file and nothing else.
 #
 # Environment: GITHUB_REPOSITORY, PACKAGE, PROPOSED (path to the new sources.json),
@@ -48,10 +48,13 @@ Updates \`$PACKAGE\` from **$OLD_VERSION** to **$NEW_VERSION**.
 
 $VERIFICATION
 
+Proposed by $RUN_URL
+
 ### Build and run
 
-The update workflow built the package with Nix on every supported platform, ran it and confirmed it
-reports $NEW_VERSION; on macOS it also confirmed the vendor's code signature: $RUN_URL
+The \`check\` workflow on this pull request builds the package with Nix on every supported platform,
+runs it and confirms it reports $NEW_VERSION; on macOS it also confirms the vendor's code signature.
+Merge only once it passes.
 
 Only \`$path\` changes. Merging publishes the new version from this repository; installations pick
 it up when their owners update (for example \`devbox global update\`).
