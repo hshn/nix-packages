@@ -4,8 +4,6 @@ on:
   pull_request:
   push:
     branches: [main]
-  # Update pull requests are opened with GITHUB_TOKEN, which does not trigger pull_request
-  # workflows; the update workflow dispatches this workflow on the pull request's branch instead.
   workflow_dispatch:
 
 permissions: {}
@@ -38,8 +36,4 @@ jobs:
       - uses: ./.github/actions/install-nix
       - run: nix flake check --all-systems
       - name: Build and run every package for this system
-        run: |
-          system="$(nix eval --impure --raw --expr builtins.currentSystem)"
-          for name in $(nix eval --json ".#packages.$system" --apply builtins.attrNames | jq -r '.[]'); do
-            scripts/check-package.sh "$name"
-          done
+        run: scripts/check-packages.sh

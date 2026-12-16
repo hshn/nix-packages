@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Opens the pull request for one package update. Runs in the job that holds write access, so it never
-# executes downloaded binaries: it only writes the already verified sources.json through the GitHub
+# executes downloaded binaries: it only writes the validated sources.json through the GitHub
 # API, which commits that single file and nothing else.
 #
 # Environment: GITHUB_REPOSITORY, PACKAGE, PROPOSED (path to the new sources.json),
@@ -13,6 +13,15 @@ scripts="$(cd "$(dirname "$0")" && pwd)"
 branch="update/$PACKAGE-$NEW_VERSION"
 path="packages/$PACKAGE/sources.json"
 repo="repos/$GITHUB_REPOSITORY"
+
+# Conventional Commits type for the size of the version step. Pull requests are squashed under their
+# title, so this is also the commit on main.
+case "$NEW_VERSION" in
+  "${OLD_VERSION%.*}".*) type="fix($PACKAGE)" ;;
+  "${OLD_VERSION%%.*}".*) type="feat($PACKAGE)" ;;
+  *) type="feat($PACKAGE)!" ;;
+esac
+title="$type: update to $NEW_VERSION"
 
 existing="$("$scripts/find-pull-request.sh" "$branch")"
 if [ -n "$existing" ]; then
@@ -34,7 +43,7 @@ blob="$(gh api "$repo/contents/$path?ref=$branch" | jq -r '.sha')"
 gh api --method PUT "$repo/contents/$path" \
   -f branch="$branch" \
   -f sha="$blob" \
-  -f message="update $PACKAGE to $NEW_VERSION" \
+  -f message="$title" \
   -f content="$(base64 <"$PROPOSED" | tr -d '\n')" >/dev/null
 
 body="$(mktemp)"
@@ -48,19 +57,17 @@ Updates \`$PACKAGE\` from **$OLD_VERSION** to **$NEW_VERSION**.
 
 $VERIFICATION
 
+Proposed by $RUN_URL
+
 ### Build and run
 
-The update workflow built the package with Nix on every supported platform, ran it and confirmed it
-reports $NEW_VERSION; on macOS it also confirmed the vendor's code signature: $RUN_URL
-
-The \`check\` workflow has been dispatched on this branch as well.
+The \`check\` workflow on this pull request builds the package with Nix on every supported platform,
+runs it and confirms it reports $NEW_VERSION; on macOS it also confirms the vendor's code signature.
+Merge only once it passes.
 
 Only \`$path\` changes. Merging publishes the new version from this repository; installations pick
 it up when their owners update (for example \`devbox global update\`).
 BODY
 gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
-  --title "update $PACKAGE to $NEW_VERSION" --body-file "$body"
+  --title "$title" --body-file "$body"
 rm -f "$body"
-
-# Pull requests opened with GITHUB_TOKEN do not trigger pull_request workflows.
-gh workflow run check.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"

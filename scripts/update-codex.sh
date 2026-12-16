@@ -96,6 +96,6 @@ case "$comparison" in
     emit old_version "$current"
     emit new_version "$latest"
     emit release_url "https://github.com/openai/codex/releases/tag/rust-v$latest"
-    emit verification "asset digests match codex-package_SHA256SUMS; Linux packages verified with Sigstore (signer $SIGNING_IDENTITY_PREFIX/rust-v$latest); macOS code signature is checked in the build job"
+    emit verification "asset digests match codex-package_SHA256SUMS; Linux packages verified with Sigstore (signer $SIGNING_IDENTITY_PREFIX/rust-v$latest); macOS code signature is checked by the check workflow"
     ;;
 esac
