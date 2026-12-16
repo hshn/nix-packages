@@ -1,11 +1,13 @@
 # Tests for scripts/ci/open-pull-request.sh against a fake GitHub CLI.
 
+# open_pull_request [OLD NEW]: propose updating codex from OLD to NEW.
 open_pull_request() {
-  jq '.version = "0.178.0"' "$REPO/packages/codex/sources.json" >"$SANDBOX/proposed.json"
+  local old="${1:-0.177.4}" new="${2:-0.178.0}"
+  jq --arg v "$new" '.version = $v' "$REPO/packages/codex/sources.json" >"$SANDBOX/proposed.json"
   UPDATE_STATUS=0
   UPDATE_STDERR="$SANDBOX/stderr"
   GITHUB_REPOSITORY=owner/repo GITHUB_SHA=0123456789abcdef0123456789abcdef01234567 \
-    PACKAGE=codex PROPOSED="$SANDBOX/proposed.json" OLD_VERSION=0.177.4 NEW_VERSION=0.178.0 \
+    PACKAGE=codex PROPOSED="$SANDBOX/proposed.json" OLD_VERSION="$old" NEW_VERSION="$new" \
     RELEASE_URL=https://github.com/openai/codex/releases/tag/rust-v0.178.0 \
     VERIFICATION="asset digests match" RUN_URL=https://github.com/owner/repo/actions/runs/1 \
     "$REPO/scripts/ci/open-pull-request.sh" >"$SANDBOX/stdout" 2>"$UPDATE_STDERR" || UPDATE_STATUS=$?
@@ -72,4 +74,26 @@ test_branch_starts_from_the_current_main_whatever_ref_ran_the_workflow() {
 
   calls "api --method POST repos/owner/repo/git/refs" | grep -qF "sha=1111111111111111111111111111111111111111" ||
     fail "update branch was not created from main"
+}
+
+assert_titled() {
+  calls "pr create" | grep -qF -- "--title $1 --body-file" || fail "pull request is not titled [$1]"
+}
+
+test_patch_update_is_titled_as_a_fix() {
+  open_pull_request 0.177.4 0.177.5
+
+  assert_titled "fix(codex): update to 0.177.5"
+}
+
+test_minor_update_is_titled_as_a_feature() {
+  open_pull_request 0.177.4 0.178.0
+
+  assert_titled "feat(codex): update to 0.178.0"
+}
+
+test_major_update_is_titled_as_breaking() {
+  open_pull_request 0.177.4 1.0.0
+
+  assert_titled "feat(codex)!: update to 1.0.0"
 }

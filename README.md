@@ -113,7 +113,9 @@ calls `.github/workflows/update-package.yml`, independently of the other package
 2. **pull-request** (write access, runs no downloaded code): validates the proposed
    `sources.json`, commits that single file to `update/<name>-<version>` through the GitHub API
    and opens the pull request. It does so as a GitHub App, because GitHub holds the workflows of
-   pull requests opened with `GITHUB_TOKEN` until someone approves them.
+   pull requests opened with `GITHUB_TOKEN` until someone approves them. The title follows
+   Conventional Commits by the size of the version step: `fix(<name>): update to <version>` for a
+   patch, `feat(<name>): …` for a minor and `feat(<name>)!: …` for a major release.
 
 The `check` workflow then runs on the pull request, read-only and without secrets, once per
 platform: it builds the package with the new `sources.json`, which downloads every file and checks
@@ -142,7 +144,7 @@ nix build .#claude-code .#codex
 ```
 
 Each script prints `status=updated|current` and edits only its own `sources.json`. Commit the
-result as `update <name> to <version>` and open a pull request.
+result and open a pull request, titled like the automated ones (above).
 
 ## Trust boundary
 

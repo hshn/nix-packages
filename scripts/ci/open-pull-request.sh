@@ -14,6 +14,15 @@ branch="update/$PACKAGE-$NEW_VERSION"
 path="packages/$PACKAGE/sources.json"
 repo="repos/$GITHUB_REPOSITORY"
 
+# Conventional Commits type for the size of the version step. Pull requests are squashed under their
+# title, so this is also the commit on main.
+case "$NEW_VERSION" in
+  "${OLD_VERSION%.*}".*) type="fix($PACKAGE)" ;;
+  "${OLD_VERSION%%.*}".*) type="feat($PACKAGE)" ;;
+  *) type="feat($PACKAGE)!" ;;
+esac
+title="$type: update to $NEW_VERSION"
+
 existing="$("$scripts/find-pull-request.sh" "$branch")"
 if [ -n "$existing" ]; then
   echo "::notice::$PACKAGE $NEW_VERSION already has pull request $existing; not opening another"
@@ -34,7 +43,7 @@ blob="$(gh api "$repo/contents/$path?ref=$branch" | jq -r '.sha')"
 gh api --method PUT "$repo/contents/$path" \
   -f branch="$branch" \
   -f sha="$blob" \
-  -f message="update $PACKAGE to $NEW_VERSION" \
+  -f message="$title" \
   -f content="$(base64 <"$PROPOSED" | tr -d '\n')" >/dev/null
 
 body="$(mktemp)"
@@ -60,5 +69,5 @@ Only \`$path\` changes. Merging publishes the new version from this repository; 
 it up when their owners update (for example \`devbox global update\`).
 BODY
 gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
-  --title "update $PACKAGE to $NEW_VERSION" --body-file "$body"
+  --title "$title" --body-file "$body"
 rm -f "$body"
