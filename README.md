@@ -115,9 +115,9 @@ calls `.github/workflows/update-package.yml`, independently of the other package
    program and compares the version it reports; on macOS it also checks the vendor's code
    signature.
 3. **pull-request** (write access, runs no downloaded code): validates the proposed
-   `sources.json`, commits that single file to `update/<name>-<version>` through the GitHub API,
-   opens the pull request, and dispatches the `check` workflow on the branch, because pull
-   requests opened with `GITHUB_TOKEN` do not trigger `pull_request` workflows.
+   `sources.json`, commits that single file to `update/<name>-<version>` through the GitHub API
+   and opens the pull request. It does so as a GitHub App, because GitHub holds the workflows of
+   pull requests opened with `GITHUB_TOKEN` until someone approves them.
 
 An update pull request changes only `packages/<name>/sources.json`: the version and one hash per
 system. Nothing merges automatically.
@@ -168,8 +168,8 @@ static), and Claude Code is started through a wrapper that sets the two environm
 above. Codex keeps the official package layout so it finds its bundled `rg`, `bwrap` and helpers.
 Nothing is added that downloads, updates or phones home.
 
-In GitHub Actions, third-party code is limited to `actions/checkout`, `actions/upload-artifact`
-and `actions/download-artifact`, each pinned to a full commit SHA. Nix is installed from the
+In GitHub Actions, third-party code is limited to `actions/checkout`, `actions/upload-artifact`,
+`actions/download-artifact` and `actions/create-github-app-token`, each pinned to a full commit SHA. Nix is installed from the
 official installer at `releases.nixos.org`, pinned by SHA-256
 (`.github/actions/install-nix/action.yml`). Every job declares its own minimal permissions,
 checkouts keep no credentials, and the job that can write never runs downloaded binaries.
@@ -196,9 +196,12 @@ checkouts keep no credentials, and the job that can write never runs downloaded 
 
 ## Repository settings
 
-- **Actions → General → Workflow permissions**: enable "Allow GitHub Actions to create and approve
-  pull requests" (needed by the pull-request job). Leave the default token permission read-only;
-  each job asks for what it needs.
+- **GitHub App** (opens the update pull requests): create one under your account with the
+  repository permissions Contents and Pull requests set to read and write, and no webhook. Install
+  it on this repository only. Store its client ID as the Actions variable `UPDATE_APP_CLIENT_ID`
+  and a private key as the Actions secret `UPDATE_APP_PRIVATE_KEY`.
+- **Actions → General → Workflow permissions**: leave the default token permission read-only and
+  "Allow GitHub Actions to create and approve pull requests" off; each job asks for what it needs.
 - **Branch protection for `main`** (recommended): require the `check` workflow's jobs
   (`update scripts`, `packages (ubuntu-24.04)`, `packages (ubuntu-24.04-arm)`,
   `packages (macos-15)`) to pass before merging.

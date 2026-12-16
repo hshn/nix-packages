@@ -8,6 +8,10 @@ on:
       package:
         type: string
         required: true
+    secrets:
+      app_private_key:
+        description: Private key of the GitHub App that opens the update pull requests
+        required: true
 
 permissions: {}
 
@@ -94,11 +98,9 @@ jobs:
   pull-request:
     needs: [detect, verify]
     runs-on: ubuntu-24.04
-    # Writes the branch and the pull request; runs no downloaded code.
+    # Writes the branch and the pull request with the app's token; runs no downloaded code.
     permissions:
-      contents: write
-      pull-requests: write
-      actions: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -107,8 +109,17 @@ jobs:
         with:
           name: sources-${{ inputs.package }}
           path: ${{ runner.temp }}/proposed
+      # Not GITHUB_TOKEN: GitHub holds the workflows of pull requests it opens until someone approves
+      # them, which leaves the required checks missing.
+      - id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.UPDATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.app_private_key }}
+          permission-contents: write
+          permission-pull-requests: write
       - env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PACKAGE: ${{ inputs.package }}
           OLD_VERSION: ${{ needs.detect.outputs.old_version }}
           NEW_VERSION: ${{ needs.detect.outputs.new_version }}

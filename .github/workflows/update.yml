@@ -48,8 +48,9 @@ jobs:
     uses: ./.github/workflows/update-package.yml
     with:
       package: ${{ matrix.package }}
-    # Upper bound for the called workflow; each of its jobs asks for less.
+    secrets:
+      app_private_key: ${{ secrets.UPDATE_APP_PRIVATE_KEY }}
+    # Upper bound for the called workflow's GITHUB_TOKEN.
     permissions:
-      contents: write
-      pull-requests: write
-      actions: write
+      contents: read
+      pull-requests: read

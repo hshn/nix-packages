@@ -57,13 +57,6 @@ test_pull_request_describes_the_update() {
   done
 }
 
-test_checks_are_dispatched_on_the_update_branch() {
-  open_pull_request
-
-  calls "workflow run check.yml" | grep -qF -- "--ref update/codex-0.178.0" ||
-    fail "check workflow was not dispatched on the update branch"
-}
-
 test_pull_request_from_a_fork_does_not_block_the_update() {
   mkdir -p "$FIXTURES/gh"
   echo '[{"number": 7, "state": "CLOSED", "isCrossRepository": true}]' >"$FIXTURES/gh/pr-list.json"

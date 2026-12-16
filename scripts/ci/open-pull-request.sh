@@ -53,14 +53,9 @@ $VERIFICATION
 The update workflow built the package with Nix on every supported platform, ran it and confirmed it
 reports $NEW_VERSION; on macOS it also confirmed the vendor's code signature: $RUN_URL
 
-The \`check\` workflow has been dispatched on this branch as well.
-
 Only \`$path\` changes. Merging publishes the new version from this repository; installations pick
 it up when their owners update (for example \`devbox global update\`).
 BODY
 gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
   --title "update $PACKAGE to $NEW_VERSION" --body-file "$body"
 rm -f "$body"
-
-# Pull requests opened with GITHUB_TOKEN do not trigger pull_request workflows.
-gh workflow run check.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
