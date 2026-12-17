@@ -29,9 +29,16 @@ case "$merge" in
 esac
 title="$type: update to $NEW_VERSION"
 
+merge_when_checked() {
+  [ "$merge" = automatic ] || return 0
+  gh pr merge "$branch" --repo "$GITHUB_REPOSITORY" --auto --squash
+}
+
 existing="$("$scripts/find-pull-request.sh" "$branch")"
 if [ -n "$existing" ]; then
   echo "::notice::$PACKAGE $NEW_VERSION already has pull request $existing; not opening another"
+  # Left by a run that failed before it turned on auto-merge.
+  case "$existing" in *"(open)") merge_when_checked ;; esac
   exit 0
 fi
 
@@ -78,6 +85,4 @@ gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
   --title "$title" --body-file "$body"
 rm -f "$body"
 
-if [ "$merge" = automatic ]; then
-  gh pr merge "$branch" --repo "$GITHUB_REPOSITORY" --auto --squash
-fi
+merge_when_checked

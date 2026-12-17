@@ -15,12 +15,16 @@ executable() {
 }
 
 # check_package ALLOWED_JSON: check package "tool", whose vendor is team TEAM. Files containing
-# "Mach-O" count as binaries, signed by the team named in their "signed-by:" line.
+# "Mach-O" count as binaries, signed by the team named in their "signed-by:" line; "tampered" ones
+# no longer match their signature.
 check_package() {
   fake uname <<<'echo Darwin'
   fake file <<<'if grep -q Mach-O "$2"; then echo "Mach-O 64-bit executable arm64"; else echo "ASCII text"; fi'
   fake codesign <<'FAKE'
-[ "$1" = --verify ] || sed -n 's/^# signed-by:/TeamIdentifier=/p' "$2" >&2
+case "$1" in
+  --verify) ! grep -q tampered "$3" ;;
+  *) sed -n 's/^# signed-by:/TeamIdentifier=/p' "$2" >&2 ;;
+esac
 FAKE
   fake nix <<FAKE
 case "\$*" in
@@ -32,7 +36,9 @@ case "\$*" in
 esac
 FAKE
   UPDATE_STATUS=0
-  PATH="$SANDBOX/bin:$PATH" "$REPO/scripts/check-package.sh" tool || UPDATE_STATUS=$?
+  UPDATE_STDERR="$SANDBOX/stderr"
+  PATH="$SANDBOX/bin:$PATH" "$REPO/scripts/check-package.sh" tool 2>"$UPDATE_STDERR" || UPDATE_STATUS=$?
+  cat "$UPDATE_STDERR"
 }
 
 signed_binary() {
@@ -53,6 +59,24 @@ test_binary_signed_by_another_team_fails() {
   check_package '[]'
 
   assert_failed
+  assert_stderr_contains "signed by team 'OTHER', expected TEAM"
+}
+
+test_binary_changed_after_signing_fails() {
+  executable bin/tool "$(signed_binary TEAM)"$'\n# tampered'
+
+  check_package '[]'
+
+  assert_failed
+}
+
+test_package_without_any_signed_binary_fails() {
+  executable bin/tool $'#!/usr/bin/env bash\necho tool 1.0.0'
+
+  check_package '["bin/tool"]'
+
+  assert_failed
+  assert_stderr_contains "no Mach-O files found"
 }
 
 test_script_in_place_of_the_program_fails() {
@@ -62,6 +86,7 @@ test_script_in_place_of_the_program_fails() {
   check_package '[]'
 
   assert_failed
+  assert_stderr_contains "bin/tool is executable but not a signed binary"
 }
 
 test_listed_unsigned_executable_passes() {

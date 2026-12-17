@@ -117,6 +117,16 @@ test_minor_update_merges_itself_after_the_checks() {
   assert_merges_itself 0.178.0
 }
 
+test_rerun_after_failing_to_set_up_the_merge_sets_it_up() {
+  mkdir -p "$FIXTURES/gh"
+  echo '[{"number": 7, "state": "OPEN", "isCrossRepository": false}]' >"$FIXTURES/gh/pr-list.json"
+
+  open_pull_request 0.177.4 0.177.5
+
+  assert_succeeded
+  assert_merges_itself 0.177.5
+}
+
 test_major_update_waits_for_a_person_to_merge() {
   open_pull_request 0.177.4 1.0.0
 
