@@ -97,3 +97,29 @@ test_major_update_is_titled_as_breaking() {
 
   assert_titled "feat(codex)!: update to 1.0.0"
 }
+
+assert_merges_itself() {
+  calls "pr merge" | grep -qF -- "pr merge update/codex-$1 --repo owner/repo --auto --squash" ||
+    fail "auto-merge was not enabled for $1"
+}
+
+test_patch_update_merges_itself_after_the_checks() {
+  open_pull_request 0.177.4 0.177.5
+
+  assert_succeeded
+  assert_merges_itself 0.177.5
+}
+
+test_minor_update_merges_itself_after_the_checks() {
+  open_pull_request 0.177.4 0.178.0
+
+  assert_succeeded
+  assert_merges_itself 0.178.0
+}
+
+test_major_update_waits_for_a_person_to_merge() {
+  open_pull_request 0.177.4 1.0.0
+
+  assert_succeeded
+  assert_eq "" "$(calls "pr merge")" "a major update was set to merge by itself"
+}

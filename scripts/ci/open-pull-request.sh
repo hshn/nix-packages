@@ -15,11 +15,17 @@ path="packages/$PACKAGE/sources.json"
 repo="repos/$GITHUB_REPOSITORY"
 
 # Conventional Commits type for the size of the version step. Pull requests are squashed under their
-# title, so this is also the commit on main.
+# title, so this is also the commit on main. A major release may need changes by its users that no
+# check can see, so a person merges it.
+merge=automatic
 case "$NEW_VERSION" in
   "${OLD_VERSION%.*}".*) type="fix($PACKAGE)" ;;
   "${OLD_VERSION%%.*}".*) type="feat($PACKAGE)" ;;
-  *) type="feat($PACKAGE)!" ;;
+  *) type="feat($PACKAGE)!" merge=manual ;;
+esac
+case "$merge" in
+  automatic) merging="This pull request merges itself once that passes; if it fails, it stays open." ;;
+  manual) merging="This is a major release: read its release notes, then merge it yourself once that passes." ;;
 esac
 title="$type: update to $NEW_VERSION"
 
@@ -63,7 +69,7 @@ Proposed by $RUN_URL
 
 The \`check\` workflow on this pull request builds the package with Nix on every supported platform,
 runs it and confirms it reports $NEW_VERSION; on macOS it also confirms the vendor's code signature.
-Merge only once it passes.
+$merging
 
 Only \`$path\` changes. Merging publishes the new version from this repository; installations pick
 it up when their owners update (for example \`devbox global update\`).
@@ -71,3 +77,7 @@ BODY
 gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
   --title "$title" --body-file "$body"
 rm -f "$body"
+
+if [ "$merge" = automatic ]; then
+  gh pr merge "$branch" --repo "$GITHUB_REPOSITORY" --auto --squash
+fi

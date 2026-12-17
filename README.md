@@ -6,7 +6,8 @@ Nixpkgs picks up new releases of fast-moving developer tools days or weeks after
 third-party flakes that close that gap become part of the trust boundary of tools that hold
 credentials and read private source code. This flake fetches each tool's prebuilt binaries
 directly from its vendor, pins every file by SHA-256, and opens a pull request for each new
-upstream release, so new versions arrive within a day and every change is reviewed before use.
+upstream release, which merges itself once the release has been verified, built and run on every
+supported platform. New versions arrive within a day; only major releases wait for a person.
 
 | Package       | Program  | Upstream                                                                      | Systems                                         |
 | ------------- | -------- | ----------------------------------------------------------------------------- | ----------------------------------------------- |
@@ -71,7 +72,8 @@ behind `~/.local/bin/codex`. Deleting those leaves your settings and credentials
 
 Updating has two separate steps, and the second one is yours:
 
-1. **This repository** moves to the new upstream version when its update pull request is merged.
+1. **This repository** moves to the new upstream version when its update pull request is merged:
+   by itself once the checks pass, or by you for a major release.
 2. **Your machine** keeps whatever it installed until you update it, for example with
    `devbox global update` (or `devbox update` in a project, `nix profile upgrade` for a Nix
    profile).
@@ -86,9 +88,9 @@ Neither tool updates itself from these packages:
   the Nix store it has none, so `codex update` refuses and no update is ever installed.
 
 Codex still shows `✨ Update available! <old> -> <new>` at startup when a newer release exists.
-Take it as the cue to merge the pending update pull request and run `devbox global update`. To
-hide the notice, set `check_for_update_on_startup = false` in `~/.codex/config.toml`; this also
-stops Codex from asking GitHub for the latest release.
+Take it as the cue to run `devbox global update`; if the version does not change, look for an update
+pull request that is still open. To hide the notice, set `check_for_update_on_startup = false` in
+`~/.codex/config.toml`; this also stops Codex from asking GitHub for the latest release.
 
 ### Rolling back
 
@@ -115,7 +117,8 @@ calls `.github/workflows/update-package.yml`, independently of the other package
    and opens the pull request. It does so as a GitHub App, because GitHub holds the workflows of
    pull requests opened with `GITHUB_TOKEN` until someone approves them. The title follows
    Conventional Commits by the size of the version step: `fix(<name>): update to <version>` for a
-   patch, `feat(<name>): …` for a minor and `feat(<name>)!: …` for a major release.
+   patch, `feat(<name>): …` for a minor and `feat(<name>)!: …` for a major release. For patch and
+   minor releases it also turns on auto-merge.
 
 The `check` workflow then runs on the pull request, read-only and without secrets, once per
 platform: it builds the package with the new `sources.json`, which downloads every file and checks
@@ -125,7 +128,11 @@ failing checks, which cannot be merged while those checks are required (see
 [Repository settings](#repository-settings)).
 
 An update pull request changes only `packages/<name>/sources.json`: the version and one hash per
-system. Nothing merges automatically.
+system. A patch or minor update merges itself once the required checks pass. Nobody needs to review
+it: the hashes cannot be judged by eye, and everything that can be verified is verified before the
+pull request opens or by its checks. An update pull request that is still open therefore needs
+attention: its checks failed, or it is a major release, whose release notes you should read before
+merging.
 
 The update scripts fail without writing anything when a download fails, the metadata is
 malformed, a required file is missing, a signature or checksum does not verify, or an already
@@ -149,7 +156,7 @@ result and open a pull request, titled like the automated ones (above).
 ## Trust boundary
 
 You trust the vendors' release infrastructure, nixpkgs (the revision pinned in `flake.lock`, for
-the build tools and the wrapper's shell) and this repository's reviewed `main` branch. No
+the build tools and the wrapper's shell) and this repository's `main` branch. No
 third-party flake, binary cache or public key is involved.
 
 | Package       | Hash pinned in `sources.json`                         | Authenticity checked by                                                                                                                                                       |
@@ -182,7 +189,11 @@ checkouts keep no credentials, and the job that can write never runs downloaded 
 ### Known limitations and remaining risks
 
 - **A compromised vendor release** that is correctly signed passes every check here; this
-  repository narrows who you trust to the vendor, it cannot vouch for the vendor.
+  repository narrows who you trust to the vendor, it cannot vouch for the vendor. Patch and minor
+  releases reach `main` within a day without anyone looking at them; your machine still changes only
+  when you update it.
+- **Regressions**: the checks confirm that a release starts and reports its version, not that it
+  works well. Roll back if it does not (see [Rolling back](#rolling-back)).
 - **Codex on macOS**: the digest and `codex-package_SHA256SUMS` come from the same GitHub
   release, so until the `check` workflow has checked the Apple code signature, the hash proposed
   for macOS rests on the integrity of the GitHub release alone. Do not merge before it passes.
@@ -195,8 +206,6 @@ checkouts keep no credentials, and the job that can write never runs downloaded 
   `bubblewrap` and `socat` on `PATH`; the package does not add them, so the system has to provide
   them. The bundled ripgrep has not been tried on NixOS; if search fails there, set
   `USE_BUILTIN_RIPGREP=0` and put `ripgrep` on `PATH`.
-- Reviewing an update pull request means checking that only the version and hashes changed and
-  that the CI checks pass; the hashes themselves cannot be judged by eye.
 
 ## Repository settings
 
@@ -206,10 +215,12 @@ checkouts keep no credentials, and the job that can write never runs downloaded 
   and a private key as the Actions secret `UPDATE_APP_PRIVATE_KEY`.
 - **Actions → General → Workflow permissions**: leave the default token permission read-only and
   "Allow GitHub Actions to create and approve pull requests" off; each job asks for what it needs.
+- **General → Pull Requests**: turn on "Allow auto-merge" and "Allow squash merging".
 - **Branch protection for `main`**: require the `check` workflow's jobs
   (`update scripts`, `packages (ubuntu-24.04)`, `packages (ubuntu-24.04-arm)`,
   `packages (macos-15)`) to pass before merging. These are the only place where an update is built,
-  run and, on macOS, checked for the vendor's code signature.
+  run and, on macOS, checked for the vendor's code signature. Auto-merge waits only for required
+  checks, so without this rule updates would merge unchecked.
 - Dependabot keeps the pinned actions current (`.github/dependabot.yml`), separately from package
   updates.
 
