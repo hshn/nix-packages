@@ -197,6 +197,7 @@ checkouts keep no credentials, and the job that can write never runs downloaded 
 - **Codex on macOS**: the digest and `codex-package_SHA256SUMS` come from the same GitHub
   release, so until the `check` workflow has checked the Apple code signature, the hash proposed
   for macOS rests on the integrity of the GitHub release alone. Do not merge before it passes.
+  The signature covers the executables; the package's data files stay covered only by the hash.
 - **Claude Code on Linux** has no per-binary signature; it rests on the signed manifest.
 - **The Sigstore check** relies on Sigstore's public infrastructure (Fulcio, Rekor and its TUF
   root, fetched by `cosign` at run time).
@@ -230,8 +231,9 @@ checkouts keep no credentials, and the job that can write never runs downloaded 
    (`{"version": ..., "hashes": {"<system>": "sha256-..."}}`). The flake picks up every directory
    under `packages/` and publishes it for the systems in its `meta.platforms`. Set
    `meta.mainProgram` (used for `apps`) and, for macOS binaries with a vendor code signature,
-   `passthru.darwinCodeSignature.teamIdentifier` (every Mach-O file in the package must be signed
-   by that team; checked by `scripts/check-package.sh`).
+   `passthru.darwinCodeSignature`: every Mach-O file in the package must be signed by its
+   `teamIdentifier`, and any other executable file must be listed in its `unsignedExecutables`
+   (checked by `scripts/check-package.sh`).
 2. Use an install check that runs the program and compares its version with `sources.json`.
 3. To have it updated automatically, add `scripts/update-<name>.sh` that sources
    `scripts/lib/common.sh`, verifies the release and writes `sources.json` with `write_sources`,

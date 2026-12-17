@@ -4,7 +4,7 @@
 # Building runs the package's install check, which starts the program and compares the version it
 # reports with sources.json. On macOS the executables must also still carry the vendor's code
 # signature (passthru.darwinCodeSignature), which ties them to the vendor independently of the
-# pinned hash.
+# pinned hash. Executable files that cannot carry one must be listed in its unsignedExecutables.
 set -euo pipefail
 
 name="$1"
@@ -16,9 +16,16 @@ echo "$name: $("$out/bin/$program" --version)"
 
 if [ "$(uname -s)" = Darwin ]; then
   team="$(nix eval --raw ".#$name.passthru.darwinCodeSignature.teamIdentifier")"
+  unsigned="$(nix eval --json ".#$name.passthru.darwinCodeSignature.unsignedExecutables" | jq -r '.[]')"
   checked=0
   while IFS= read -r -d '' file; do
-    file -b "$file" | grep -q '^Mach-O' || continue
+    if ! file -b "$file" | grep -q '^Mach-O'; then
+      if [ -x "$file" ] && ! grep -Fxq -- "${file#"$out"/}" <<<"$unsigned"; then
+        echo "$name: ${file#"$out"/} is executable but not a signed binary" >&2
+        exit 1
+      fi
+      continue
+    fi
     codesign --verify --strict "$file"
     actual="$(codesign -dv "$file" 2>&1 | sed -n 's/^TeamIdentifier=//p')"
     if [ "$actual" != "$team" ]; then
