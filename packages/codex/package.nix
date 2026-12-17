@@ -51,6 +51,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     # executable (codex-package.json, codex-path/, codex-resources/), so the layout is kept intact.
     mkdir -p "$out/libexec/codex" "$out/bin"
     cp -R . "$out/libexec/codex"
+    # OpenAI ships some data files with the executable bit set. Without it, the macOS signature check
+    # needs no exception for them, which a link from bin/ could otherwise use to run one.
+    find "$out/libexec/codex" -type f -name '*.json' -exec chmod a-x {} +
     ln -s ../libexec/codex/bin/codex "$out/bin/codex"
   ''
   # The official installer also puts the code-mode host on PATH on macOS.
@@ -81,7 +84,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   passthru = {
     inherit sources;
     # Checked by scripts/check-package.sh on macOS: OpenAI OpCo, LLC's Developer ID.
-    darwinCodeSignature.teamIdentifier = "2DC432GLL2";
+    darwinCodeSignature = {
+      teamIdentifier = "2DC432GLL2";
+      unsignedExecutables = [ ];
+    };
   };
 
   meta = {
